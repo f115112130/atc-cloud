@@ -24,6 +24,9 @@ module.exports = async (req, res) => {
       sqlState: e.sqlState || null,
       message: redact(e.message),
       userLen: (process.env.DB_USER || '').length,
+      passLen: (process.env.DB_PASSWORD || '').trim().length,
+      passHasSpace: /\s/.test(process.env.DB_PASSWORD || ''),
+      deploy: (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7),
       env,
       hint: Object.values(env).includes('MISSING')
         ? '有環境變數沒設定（MISSING）：到 Vercel Settings → Environment Variables 補上，再 Redeploy'
