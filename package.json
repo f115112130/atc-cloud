@@ -1,0 +1,8 @@
+{
+  "name": "atc-cloud-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ATC 電報即時監控（Vercel + 雲端 MySQL）",
+  "engines": { "node": ">=18" },
+  "dependencies": { "mysql2": "^3.11.0" }
+}

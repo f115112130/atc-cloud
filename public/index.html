@@ -1,0 +1,410 @@
+<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>ATC 即時監控 · 雲端資料庫</title>
+<style>
+:root{--bg:#fff;--fg:#1d1d1f;--mut:#6e6e73;--card:#f5f5f7;--line:#d9d9de;--acc:#2f6fed}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1d33;--fg:#e6e8f5;--mut:#9aa0c3;--card:#2a2c47;--line:#3d4066;--acc:#69b7ee}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 'Microsoft JhengHei',system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:8px 0}h2{font-size:17px;margin:28px 0 8px}
+.mut{color:var(--mut);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:140px}
+.bars div{flex:1;background:var(--acc);min-width:3px;border-radius:2px 2px 0 0}
+.lab{display:flex;gap:3px;font-size:10px;color:var(--mut)}.lab span{flex:1;text-align:center;overflow:hidden}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 9px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--card)}
+input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;max-width:360px;box-sizing:border-box}
+.bits{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.bit{border:1px solid var(--line);border-radius:6px;padding:4px 8px;text-align:center;font-size:12px}
+.bit b{display:block;font:15px ui-monospace,monospace}
+select{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);max-width:100%}
+.err{color:#c0392b}
+button{font:inherit;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}button:hover{border-color:var(--acc)}
+th.stk{position:sticky;top:0;background:var(--card)}
+:root[data-theme='dark']{--bg:#1c1d33;--fg:#e6e8f5;--mut:#9aa0c3;--card:#2a2c47;--line:#3d4066;--acc:#69b7ee}
+:root[data-theme='light']{--bg:#fff;--fg:#1d1d1f;--mut:#6e6e73;--card:#f5f5f7;--line:#d9d9de;--acc:#2f6fed}
+td.mono{font-family:ui-monospace,Consolas,monospace}
+
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.step{flex:1 1 135px;position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.step:not(:last-child)::after{content:'➜';position:absolute;right:-14px;top:50%;transform:translateY(-50%);color:var(--acc);font-size:16px;z-index:1}
+.step .no{display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;margin-right:6px}
+.step b{font-size:15px}.step .sub{font-size:12px;color:var(--mut);margin-top:4px}.step .live{font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.step.est{border-style:dashed}
+html{scroll-behavior:smooth}
+.nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;padding:8px 0;background:var(--bg);border-bottom:1px solid var(--line);margin-top:8px}
+.nav a{padding:4px 12px;border:1px solid var(--line);border-radius:999px;color:var(--fg);text-decoration:none;font-size:13px;background:var(--card)}
+.nav a:hover{border-color:var(--acc);color:var(--acc)}
+.grp{margin:34px 0 4px;padding:8px 12px;border-left:4px solid var(--acc);background:var(--card);border-radius:0 8px 8px 0;font-size:18px;font-weight:600;scroll-margin-top:52px}
+h2{scroll-margin-top:52px}
+main{max-width:1400px !important}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.pill{background:#2e7d32;color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;white-space:nowrap}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.dash{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;align-items:start}
+.dash .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+@media(max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}}
+.card h3{margin:0 0 8px;font-size:17px;color:var(--acc);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.cwrap{position:relative;margin-top:6px}
+.tipbox{display:none;position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.35);white-space:nowrap}
+.tabscroll{max-height:760px;overflow:auto;margin-top:8px}
+td.hx{color:#6fcf97}
+
+/* ===== 科技風主題（覆蓋上面的基本樣式）===== */
+:root[data-theme='dark'],:root{--bg:#070b16;--fg:#dbe7ff;--mut:#7f93b8;--card:rgba(16,24,48,.72);--line:rgba(80,140,255,.22);--acc:#22d3ee}
+:root[data-theme='light']{--bg:#eef3fb;--fg:#0f1b33;--mut:#51648a;--card:rgba(255,255,255,.85);--line:rgba(30,80,200,.2);--acc:#0891b2}
+body{font-family:'Segoe UI','Microsoft JhengHei',system-ui,sans-serif;
+ background:radial-gradient(1200px 600px at 85% -10%,rgba(34,211,238,.13),transparent 60%),radial-gradient(900px 500px at -10% 10%,rgba(139,92,246,.14),transparent 60%),var(--bg);
+ background-attachment:fixed}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+ background-image:linear-gradient(rgba(80,140,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(80,140,255,.07) 1px,transparent 1px);background-size:44px 44px;
+ -webkit-mask-image:radial-gradient(ellipse at 50% 0,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 0,#000 20%,transparent 75%)}
+main{position:relative;z-index:1}
+.card{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:14px;box-shadow:0 0 0 1px rgba(255,255,255,.02) inset,0 8px 30px rgba(0,0,30,.35)}
+.card:hover{border-color:rgba(34,211,238,.4)}
+header.top{background:linear-gradient(100deg,rgba(34,211,238,.14),rgba(139,92,246,.14));border-color:rgba(34,211,238,.35)}
+header.top b:first-child{background:linear-gradient(90deg,#22d3ee,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.5px}
+.pill{background:rgba(16,185,129,.16);color:#34d399;border:1px solid rgba(52,211,153,.5);box-shadow:0 0 14px rgba(52,211,153,.25)}
+.pill::first-letter{animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.kpi b,td.mono,.hx,#rtab td,#curMeta,#upd,#upd2,.step .live{font-family:ui-monospace,'Cascadia Mono',Consolas,monospace}
+.kpi b{color:var(--acc);text-shadow:0 0 18px rgba(34,211,238,.45)}
+.grp{border-left:3px solid var(--acc);background:linear-gradient(90deg,rgba(34,211,238,.14),transparent);border-radius:0;letter-spacing:.5px}
+.card h3{color:var(--acc);text-transform:none;letter-spacing:.4px}
+.card h3::before{content:'▍';margin-right:6px;color:#a78bfa}
+.nav{background:rgba(7,11,22,.8);backdrop-filter:blur(8px)}
+:root[data-theme='light'] .nav{background:rgba(238,243,251,.85)}
+.nav a{background:transparent}
+.nav a:hover{box-shadow:0 0 12px rgba(34,211,238,.35)}
+button{background:rgba(34,211,238,.08)}button:hover{box-shadow:0 0 10px rgba(34,211,238,.35)}
+input,select{background:rgba(5,10,24,.6)}
+:root[data-theme='light'] input,:root[data-theme='light'] select{background:#fff}
+.bars div{background:linear-gradient(180deg,#22d3ee,#6366f1);box-shadow:0 0 8px rgba(34,211,238,.35)}
+.step{border-radius:12px}.step .no{background:linear-gradient(135deg,#22d3ee,#8b5cf6)}
+th{text-transform:uppercase;font-size:11px;letter-spacing:.8px}
+td.hx{color:#34d399;text-shadow:0 0 8px rgba(52,211,153,.35)}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:rgba(34,211,238,.3);border-radius:6px}
+footer.f{margin:36px 0 12px;text-align:center;color:var(--mut);font-size:12px}
+footer.f code{color:var(--acc)}
+</style></head><body><main>
+<header class='card top'><div><b style='font-size:19px'>📡 ATC 即時監控</b> <span class='mut'>｜目前檔案：</span><b id='curFile'>—</b> <span class='mut' id='curMeta'>（起點: — ｜ FFT: —）</span></div>
+<div style='display:flex;gap:8px;align-items:center'><span class='pill' id='live'>● 即時同步中 · <span id='upd2'>—</span></span><button id='themeBtn'>深色／淺色</button></div></header>
+<div class='mut' style='margin:4px 2px'>每 2 秒自動更新 · 資料庫時間 <span id='upd'>—</span> <span id='err' class='err'></span></div>
+<nav class='nav' id='nav'><a href='#sec-dash'>波形與頻譜</a><a href='#sec-lw'>波形分析</a><a href='#sec-flow'>處理流程</a><a href='#g-tg'>電報意義</a><a href='#g-stat'>統計</a><a href='#sec-query'>查詢</a></nav>
+<div class='toolbar' id='sec-dash'><select id='wsel' aria-label='選擇音檔'></select>
+<label class='mut'><input type='checkbox' id='wfollow' checked style='width:auto'> 自動顯示最新上傳</label><span id='wstat' class='mut'></span></div>
+<div class='dash'>
+<div class='col'>
+<div class='card'><h3>時域波形圖（原始取樣，單一週期）</h3><div class='mut' id='rinfo'>尚未上傳原始取樣。在程式按「送到資料庫分析」就會出現。</div>
+<div class='btns'><button id='rin'>放大</button><button id='rout'>縮小</button><button id='rall'>全部</button></div>
+<div class='mut' id='rrange'></div>
+<div class='cwrap'><canvas id='rc' style='display:block'></canvas><canvas id='ro' style='position:absolute;left:0;top:0'></canvas><div id='rtip' class='tipbox'></div></div></div>
+<div class='card'><h3>FFT 頻譜圖（自動標峰值）</h3>
+<div class='btns'><button id='zin'>放大</button><button id='zout'>縮小</button><button id='zall'>全部</button><button id='z583'>只看 583±8 Hz</button></div>
+<div class='mut' id='wrange'></div>
+<div class='cwrap'><canvas id='wc' style='display:block'></canvas><canvas id='wo' style='position:absolute;left:0;top:0'></canvas><div id='wtip' class='tipbox'></div></div>
+<div class='wrap'><table style='margin-top:8px'><thead><tr><th>#</th><th id='pxh'>頻率 (Hz)</th><th id='pyh'>強度 (dBFS)</th></tr></thead><tbody id='peaks'></tbody></table></div></div>
+</div>
+<div class='card side'><h3>原始取樣 Hex／十進位／二進位數值表</h3><div class='mut' id='rtinfo'>—</div>
+<div class='wrap tabscroll'><table><thead><tr><th class='stk'>位置</th><th class='stk'>位址</th><th class='stk'>Hex</th><th class='stk'>十進位</th><th class='stk'>二進位 (16-bit)</th></tr></thead><tbody id='rtab'></tbody></table></div></div>
+</div>
+<h2 id='sec-lw'>最新一筆波形分析</h2><div class='card' id='latestWave'>載入中…</div>
+<h2 id='sec-env'>整段音檔波形（每段取最大／最小值）</h2>
+<div class='card'><div class='btns'><button id='ein'>放大</button><button id='eout'>縮小</button><button id='eall'>全部</button></div><div class='mut' id='erange'></div>
+<div class='cwrap'><canvas id='ec' style='display:block'></canvas><canvas id='eo' style='position:absolute;left:0;top:0'></canvas><div id='etip' class='tipbox'></div></div></div>
+<h2 id='sec-flow'>處理流程：從音檔到這個網頁</h2>
+<div class='flow' id='flow'>
+<div class='step'><span class='no'>1</span><b>音檔</b><div class='sub'>軌道旁錄下的 AAC 音訊（左右兩個聲道）</div><div class='live' id='fl1'>—</div></div>
+<div class='step'><span class='no'>2</span><b>頻譜</b><div class='sub'>傅立葉轉換（FFT），找出 583 ± 8 Hz 的載波</div><div class='live' id='fl2'>—</div></div>
+<div class='step est'><span class='no'>3</span><b>位元</b><div class='sub'>每約 36 毫秒判一個 0／1，連續取 32 位元（目前是估計，約 70% 正確）</div><div class='live' id='fl3'>估計值，標記 crc_ok=0</div></div>
+<div class='step'><span class='no'>4</span><b>電報</b><div class='sub'>ATCID、Shunt、Callon、PathCode、ClearedSections，最後 7 位元是 CRC 檢查</div><div class='live' id='fl4'>—</div></div>
+<div class='step'><span class='no'>5</span><b>資料庫</b><div class='sub'>MySQL：電報、波形與頻譜數值</div><div class='live' id='fl5'>—</div></div>
+<div class='step'><span class='no'>6</span><b>網頁</b><div class='sub'>即時顯示、可公開、可縮放看波形</div><div class='live' id='fl6'>每 2 秒更新</div></div>
+</div>
+<div class='mut' style='margin-top:6px'>虛線框的「位元」是目前還沒解準的一步；老師提供的 98,444 筆電報已用 CRC 與欄位公式全部驗證過。</div>
+<div class='grp' id='g-tg'>📡 電報解碼結果：碼的意義</div>
+<h2 id='sec-tg'>最新一筆電報：碼的意義</h2><div class='card' id='latestTg'>載入中…</div>
+<div class='grp' id='g-stat'>📊 資料庫統計</div>
+<h2 id='sec-ov'>總覽</h2><div class='kpis' id='kpis'></div>
+<div class='mut' id='src'></div>
+<h2 id='sec-daily'>每日與每小時筆數</h2>
+<div class='grid'><div class='card'><div class='mut'>每日（最近 30 天）</div><div id='daily'></div></div>
+<div class='card'><div class='mut'>每小時（所有日子合計）</div><div id='hourly'></div></div></div>
+<h2 id='sec-top'>最常見的 ATCID（前 20）</h2><div class='card wrap'><table><thead><tr><th>ATCID</th><th>TCCode</th><th>筆數</th></tr></thead><tbody id='top'></tbody></table></div>
+<h2 id='sec-path'>PathCode 分佈</h2><div class='card wrap'><table><thead><tr><th>PathCode</th><th>筆數</th></tr></thead><tbody id='path'></tbody></table></div>
+<div class='grp' id='sec-query'>🔎 查詢與位元拆解</div>
+<h2 id='sec-q'>電報查詢（最新 200 筆，點一列看位元拆解）</h2>
+<input id='q' type='search' placeholder='搜尋 16 進位、ATCID 或 TCCode' aria-label='搜尋'>
+<div class='card wrap' style='margin-top:8px'><table><thead><tr><th>時間</th><th>電報</th><th>ATCID</th><th>TCCode</th><th>Shunt</th><th>Callon</th><th>Path</th><th>Cleared</th><th>CRC</th><th>來源</th><th>碼的意義</th></tr></thead><tbody id='list'></tbody></table></div>
+<div class='card' id='detail' style='margin-top:8px'>點上表任一列</div>
+<details class='card' style='margin-top:8px'><summary>欄位說明（碼的意義怎麼讀）</summary>
+<p>一筆電報是 32 位元，由高位往低位排：</p>
+<ul><li><b>ATCID（13 位元）</b>：識別碼，前 6 位元是前兩碼、後 7 位元是後兩碼，例如 5537。依 ATCID 查表可得軌道電路名稱 TCCode，例如 75D4TC。</li>
+<li><b>Shunt（1 位元）</b>：推測為分路狀態，絕大多數是 0。</li>
+<li><b>Callon（1 位元）</b>：推測為 Call-on（引導）旗標，極少為 1。</li>
+<li><b>PathCode（5 位元）</b>：進路編號 0～31；31 多半搭配「前方空閉 0」，推測為無進路。</li>
+<li><b>ClearedSections（5 位元）</b>：推測為前方已清空的區段數，沿軌道前進通常逐格減 1。</li>
+<li><b>CRC-7（7 位元）</b>：檢查碼（多項式 0x45）。用前 25 位元重算，與電報裡的值相同就代表資料沒有被雜訊弄錯。</li></ul>
+<p class='mut'>「已驗證」是用老師的 98,444 筆資料驗證過的欄位（ATCID、TCCode、CRC）；其他欄位的鐵道實際意義是依資料規律推測，要以老師說明為準。</p></details>
+<footer class='f'>資料來源：雲端 MySQL（<code>atc_record</code> · <code>audio_wave</code> · <code>audio_point</code>）· 網頁只讀不寫 · 由 Vercel 提供固定網址 · <a href='/api/health' style='color:var(--acc)'>連線檢查</a></footer></main>
+<script>
+var $=function(i){return document.getElementById(i)};
+var fmt=function(n){return Number(n).toLocaleString()};
+function clear(e){while(e.firstChild)e.removeChild(e.firstChild)}
+function el(tag,txt,cls){var e=document.createElement(tag);if(txt!==undefined&&txt!==null)e.textContent=txt;if(cls)e.className=cls;return e}
+function kpi(box,v,l){var d=el('div',null,'card kpi');d.appendChild(el('b',v));d.appendChild(el('span',l,'mut'));box.appendChild(d)}
+function bars(id,rows,kx,every){var box=$(id);clear(box);var m=1;rows.forEach(function(r){m=Math.max(m,+r.n)});
+ var b=el('div',null,'bars'),l=el('div',null,'lab');rows.forEach(function(r,i){var d=el('div');d.style.height=(100*r.n/m)+'%';d.title=r[kx]+'：'+fmt(r.n)+' 筆';b.appendChild(d);l.appendChild(el('span',i%every==0?String(r[kx]).slice(-5):''))});box.appendChild(b);box.appendChild(l)}
+function trs(id,rows,cols){var t=$(id);clear(t);rows.forEach(function(r){var tr=el('tr');cols.forEach(function(c){tr.appendChild(el('td',r[c]))});t.appendChild(tr)})}
+var sel=null;
+// ---- 碼的意義 ----
+function crc7(w){var c=0;for(var i=31;i>=7;i--){var bit=(w>>>i)&1,top=(c>>6)&1;c=(c<<1)&0x7F;if(bit^top)c^=0x45}return c^0x7F}
+function pad2(n){return (n<10?'0':'')+n}
+function parseWord(hex){var n=parseInt(hex,16)>>>0,s=n.toString(2);while(s.length<32)s='0'+s;return{n:n,s:s}}
+function meaning(r){
+ var w=parseWord(r.raw_hex),s=w.s,f=function(a,b){return parseInt(s.slice(a,b),2)};
+ var hi=f(0,6),lo=f(6,13),sh=f(13,14),co=f(14,15),pa=f(15,20),cl=f(20,25),cr=f(25,32),calc=crc7(w.n),okc=(cr===calc);
+ var rows=[
+  {n:'ATCID（前 13 位元）',b:s.slice(0,13),v:r.atcid,t:'前 6 位元='+hi+'、後 7 位元='+lo+'，組成識別碼 '+pad2(hi)+pad2(lo)+'；查表得軌道電路 TCCode＝'+(r.tccode||'—'),ok:'已驗證'},
+  {n:'Shunt',b:s.slice(13,14),v:sh,t:sh?'1：有（推測為分路狀態）':'0：無',ok:'推測'},
+  {n:'Callon',b:s.slice(14,15),v:co,t:co?'1：有（推測為 Call-on 引導）':'0：無（極少為 1）',ok:'推測'},
+  {n:'PathCode',b:s.slice(15,20),v:pa,t:pa===31?'31：多半搭配「前方空閉 0」，推測為無進路／預設值':'進路編號 '+pa+'（推測）',ok:'推測'},
+  {n:'ClearedSections',b:s.slice(20,25),v:cl,t:'前方已清空區段數 '+cl+'（沿軌道電路每前進一格通常 −1，推測）',ok:'推測'},
+  {n:'CRC-7',b:s.slice(25,32),v:cr,t:'檢查碼；用前 25 位元算出 '+calc+'，'+(okc?'與電報相符 ✓ 資料沒有錯':'與電報不符 ✗（若是音檔估計值，屬正常）'),ok:'已驗證'}];
+ return{rows:rows,crcOk:okc,bits:s,
+  brief:'ATCID '+r.atcid+'・進路 '+pa+'・前方空閉 '+cl+(sh?'・分路':'')+(co?'・Call-on':'')+'・CRC '+(okc?'✓':'✗')};
+}
+function renderMeaning(box,r){
+ clear(box);if(!r){box.appendChild(el('div','還沒有資料','mut'));return}
+ var m=meaning(r);
+ box.appendChild(el('div','電報 '+r.raw_hex+'　時間 '+r.ts+'　來源 '+r.source));
+ var bits=el('div',null,'bits');
+ m.rows.forEach(function(x){var c=el('div',null,'bit');c.appendChild(el('b',x.b));c.appendChild(el('span',x.n,'mut'));bits.appendChild(c)});box.appendChild(bits);
+ var wrap=el('div',null,'wrap'),t=el('table');t.style.marginTop='8px';var th=el('tr');['欄位','位元','值','意義','可信度'].forEach(function(h){th.appendChild(el('th',h))});
+ var hd=el('thead');hd.appendChild(th);t.appendChild(hd);var tb=el('tbody');
+ m.rows.forEach(function(x){var tr=el('tr');[x.n,x.b,x.v,x.t,x.ok].forEach(function(c,i){var td=el('td',c);if(i===3)td.style.whiteSpace='normal';tr.appendChild(td)});tb.appendChild(tr)});
+ t.appendChild(tb);wrap.appendChild(t);box.appendChild(wrap);
+ box.appendChild(el('div','可信度：「已驗證」＝用老師 98,444 筆資料驗證過；「推測」＝由資料規律推得，實際意義待老師確認。','mut'));
+}
+function detail(r){renderMeaning($('detail'),r)}
+// ---- 最新一筆電報 ----
+var latestKey='';
+function renderLatestTg(r){var k=r?r.ts+r.raw_hex+r.source:'';if(k===latestKey)return;latestKey=k;renderMeaning($('latestTg'),r)}
+// ---- 最新一筆波形分析 ----
+var latest={spec:null,wav:null,smp:null};
+function pad(h,n){while(h.length<n)h='0'+h;return h}
+function estFreq(y,sr){var n=y.length,i,m=0;for(i=0;i<n;i++)m+=y[i];m/=n;if(n<64)return null;
+ var d=new Array(n);for(i=0;i<n;i++)d[i]=(y[i]-m)*(0.5-0.5*Math.cos(2*Math.PI*i/(n-1)));
+ var f0=200,f1=Math.min(1500,sr/2-1),st=0.5,best=-1,bm=-1,mags=[];
+ for(var f=f0,k=0;f<=f1;f+=st,k++){var w=2*Math.PI*f/sr,c=2*Math.cos(w),s1=0,s2=0;for(i=0;i<n;i++){var s0=d[i]+c*s1-s2;s2=s1;s1=s0}var p=s1*s1+s2*s2-c*s1*s2;mags.push(p);if(p>bm){bm=p;best=k}}
+ if(best<=0||best>=mags.length-1||bm<=0)return null;
+ var a=Math.log(mags[best-1]+1e-30),b=Math.log(mags[best]+1e-30),cc=Math.log(mags[best+1]+1e-30),den=a-2*b+cc,off=den!==0?0.5*(a-cc)/den:0,F=f0+(best+off)*st;
+ return{f:F,k:Math.floor(F*n/sr)}}
+function renderSamples(){
+ var tb=$('rtab');clear(tb);var L=latest.smp;
+ if(!L){$('rtinfo').textContent='—';chartRaw.set(null);return}
+ var w=L.w,row=L.row;w.kind='samples';w.xl='sample';w.yl='amp';w.sr=row.sample_rate;chartRaw.set(w);
+ var est=estFreq(w.y,row.sample_rate),dur=w.x.length/row.sample_rate*1000;
+ $('rinfo').textContent=row.src_file+'：從第 '+w.x[0]+' 點起連續 '+w.x.length+' 點（取樣率 '+row.sample_rate+' Hz，共 '+dur.toFixed(1)+' ms）'+(est?'；估計頻率約 '+est.f.toFixed(1)+' Hz（頻率掃描法，約 '+est.k+' 個週期）':'');
+ $('rtinfo').textContent='共 '+w.x.length+' 點。十進位＝原始數值（−1～1）× 32768 取整數，Hex／二進位是這個 16 位元整數的補數表示。';
+ var frag=document.createDocumentFragment();
+ for(var i=0;i<w.x.length;i++){var v=int16(w.y[i]),u=v&0xFFFF,b=pad(u.toString(2),16).replace(/(.{4})(?=.)/g,'$1 ');
+  var tr=el('tr');[String(w.x[i]),'0x'+pad((w.x[i]*2).toString(16).toUpperCase(),6),'0x'+pad(u.toString(16).toUpperCase(),4),String(v),b].forEach(function(t,j){var td=el('td',t);if(j>=1&&j<=4)td.className='mono'+(j===2?' hx':'');tr.appendChild(td)});frag.appendChild(tr)}
+ tb.appendChild(frag)}
+function median(a){var s=a.slice().sort(function(p,q){return p-q});return s[Math.floor(s.length/2)]}
+function renderLatestWave(){
+ var box=$('latestWave');clear(box);var any=false;
+ if(latest.spec){any=true;var w=latest.spec.w,x=w.x,y=w.y,row=latest.spec.row;
+  box.appendChild(el('div','頻譜：'+row.src_file+'（上傳 '+row.created+'，來源 '+row.source+'）'));
+  var med=median(y),bi=-1;for(var i=0;i<x.length;i++)if(x[i]>=575&&x[i]<=591&&(bi<0||y[i]>y[bi]))bi=i;
+  var ul=el('ul');ul.style.margin='6px 0';
+  if(bi>=0){var snr=y[bi]-med;ul.appendChild(el('li',snr>=10?'583±8 Hz 範圍內偵測到載波：峰值在 '+x[bi].toFixed(1)+' Hz，強度 '+y[bi].toFixed(1)+' dBFS，比背景（中位數 '+med.toFixed(1)+' dBFS）高 '+snr.toFixed(1)+' dB。':'583±8 Hz 範圍內沒有明顯載波：最強只比背景高 '+snr.toFixed(1)+' dB（'+x[bi].toFixed(1)+' Hz，'+y[bi].toFixed(1)+' dBFS）。'))}
+  else ul.appendChild(el('li','這份頻譜沒有涵蓋 575～591 Hz。'));
+  var pk=findPeaks(x,y,0,x.length,3,Math.max(2,Math.round(x.length/80))).filter(function(i){return y[i]>=med+10});
+  if(pk.length)ul.appendChild(el('li','整段頻譜最強的峰值：'+pk.map(function(i,n){return (n+1)+'. '+x[i].toFixed(1)+' Hz（'+y[i].toFixed(1)+' dBFS）'}).join('　')+'。'));
+  else ul.appendChild(el('li','整段頻譜沒有明顯高出背景 10 dB 的峰值。'));
+  box.appendChild(ul)}
+ if(latest.wav){any=true;var v=latest.wav.w,vx=v.x,vy=v.y,vy2=v.y2,r2=latest.wav.row,mx=-Infinity,mi=0,mn=Infinity;
+  for(var j=0;j<vy.length;j++){if(vy[j]>mx){mx=vy[j];mi=j}var lw=vy2&&vy2[j]!==null?vy2[j]:vy[j];if(lw<mn)mn=lw}
+  var step=vx.length>1?vx[1]-vx[0]:0,dur=vx[vx.length-1]+step;
+  box.appendChild(el('div','波形：'+r2.src_file+'（上傳 '+r2.created+'，來源 '+r2.source+'）'));
+  var ul2=el('ul');ul2.style.margin='6px 0';
+  ul2.appendChild(el('li','長度約 '+dur.toFixed(1)+' 秒；最大振幅 '+mx.toFixed(4)+'，最小 '+mn.toFixed(4)+'（滿刻度為 1）。'));
+  ul2.appendChild(el('li','振幅最大的地方在 '+vx[mi].toFixed(2)+' 秒。'));
+  box.appendChild(ul2)}
+ if(latest.smp){any=true;var sw=latest.smp.w,sr2=latest.smp.row,es=estFreq(sw.y,sr2.sample_rate);box.appendChild(el('div','原始取樣：'+sr2.src_file+'（'+sw.x.length+' 點，取樣率 '+sr2.sample_rate+' Hz）'));var ul3=el('ul');ul3.style.margin='6px 0';
+  ul3.appendChild(el('li',es?'用頻率掃描法估計這段取樣的頻率約 '+es.f.toFixed(1)+' Hz（約 '+es.k+' 個週期），與老師指定的 583 Hz 相差 '+Math.abs(es.f-583).toFixed(1)+' Hz。':'這段取樣太短或沒有週期，無法估計頻率。'));box.appendChild(ul3)}
+ if(!any)box.appendChild(el('div','還沒有上傳過波形或頻譜。在程式「音頻頻譜與解碼」按「送到資料庫分析」就會出現。','mut'));
+}
+function list(rows){var t=$('list');clear(t);rows.forEach(function(r){var tr=el('tr');['ts','raw_hex','atcid','tccode','shunt','callon','path_code','cleared','crc_ok','source'].forEach(function(c){tr.appendChild(el('td',r[c]))});tr.appendChild(el('td',meaning(r).brief));tr.onclick=function(){detail(r)};t.appendChild(tr)})}
+var BASE='';
+function get(u){return fetch(BASE+u,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+var busy=false;
+function refresh(){
+ if(busy)return;busy=true;
+ var p1=get('/api/summary').then(function(s){var t=s.total[0],k=$('kpis');clear(k);
+  kpi(k,fmt(t.total),'總紀錄數');kpi(k,fmt(t.telegrams),'不同電報');kpi(k,fmt(t.atcids),'不同 ATCID');kpi(k,fmt(t.days),'天數');kpi(k,fmt(t.crc_pass),'CRC 通過');kpi(k,fmt(t.callon),'Callon=1');kpi(k,fmt(t.shunt),'Shunt=1');
+  $('src').textContent='時間範圍 '+t.first_ts+' ～ '+t.last_ts+'　來源：'+s.bySource.map(function(x){return x.source+' '+fmt(x.n)}).join('、');
+  bars('daily',s.daily.slice().reverse(),'d',3);bars('hourly',s.hourly,'h',3);trs('top',s.top,['atcid','tccode','n']);trs('path',s.path,['path_code','n']);
+  flowS=s;renderFlow();$('upd').textContent=s.now;$('err').textContent='';lastOk=Date.now();tick()}).catch(function(e){$('err').textContent='讀取失敗：'+e.message});
+ var p2=get('/api/list?q='+encodeURIComponent($('q').value)).then(list).catch(function(){});
+ var p3=loadWaves();
+ var p4=get('/api/list').then(function(rows){renderLatestTg(rows[0])}).catch(function(){});
+ Promise.all([p1,p2,p3,p4]).then(function(){busy=false},function(){busy=false});
+}
+$('q').addEventListener('input',function(){get('/api/list?q='+encodeURIComponent($('q').value)).then(list)});
+var curId=null,follow=true,lastOk=0,flowS=null,flowW=[];
+function renderFlow(){
+ var files={},ns=0,last=null;flowW.forEach(function(r){files[r.src_file]=1;if(r.kind==='spectrum')ns++;if(!last)last=r});
+ var nf=Object.keys(files).length;
+ $('fl1').textContent=nf?nf+' 個音檔'+(last?'（最新：'+last.src_file+'）':''):'還沒有上傳音檔';
+ $('fl2').textContent=ns?ns+' 份頻譜已存入資料庫':'還沒有頻譜';
+ if(flowS){var t=flowS.total[0];$('fl4').textContent=fmt(t.total)+' 筆，CRC 通過 '+fmt(t.crc_pass)+' 筆';$('fl5').textContent=fmt(t.total)+' 筆電報、'+flowW.length+' 組波形數值'}
+}
+function pickRow(rows,file,kind){for(var i=0;i<rows.length;i++)if(rows[i].src_file===file&&rows[i].kind===kind)return rows[i];return null}
+var fileSel=null,setKey='';
+function loadWaves(){return get('/api/waves').then(function(rows){
+ flowW=rows;renderFlow();
+ var files=[];rows.forEach(function(r){if(files.indexOf(r.src_file)<0)files.push(r.src_file)});
+ var sel=$('wsel'),key=files.join('|');
+ if(sel.dataset.key!==key){sel.dataset.key=key;clear(sel);
+  if(!files.length)sel.appendChild(new Option('尚未上傳',''));
+  files.forEach(function(f){var r=null;for(var i=0;i<rows.length;i++)if(rows[i].src_file===f){r=rows[i];break}sel.appendChild(new Option(f+'　'+r.created,f))})}
+ var file=files.length?(follow||files.indexOf(fileSel)<0?files[0]:fileSel):null;
+ if(file)sel.value=file;
+ applySet(rows,file)}).catch(function(){})}
+function applySet(rows,file){
+ var ks=[['spectrum','spec'],['waveform','wav'],['samples','smp']],key=file||'';
+ ks.forEach(function(k){var r=file?pickRow(rows,file,k[0]):null;key+='|'+(r?r.id:'-')});
+ if(key===setKey)return;setKey=key;var pending=0;
+ ks.forEach(function(k){var r=file?pickRow(rows,file,k[0]):null;
+  if(!r){latest[k[1]]=null;return}
+  pending++;$('wstat').textContent='載入中…';
+  get('/api/wave/'+r.id).then(function(w){if(setKey!==key)return;latest[k[1]]={row:r,w:w};$('wstat').textContent='';renderSet()}).catch(function(){$('wstat').textContent='載入失敗'})});
+ if(!pending)renderSet()}
+function renderSet(){
+ var sp=latest.spec,wv=latest.wav,sm=latest.smp;
+ if(sp){var w=sp.w;w.kind='spectrum';w.xl='Hz';w.yl='dBFS';w.sr=sp.row.sample_rate;chartMain.set(w)}else chartMain.set(null);
+ if(wv){var v=wv.w;v.kind='waveform';v.xl='sec';v.yl='amp';v.sr=wv.row.sample_rate;chartEnv.set(v)}else chartEnv.set(null);
+ renderSamples();renderLatestWave();
+ var any=sp||wv||sm;
+ $('curFile').textContent=any?any.row.src_file:'—';
+ var st=sm&&sm.w.x.length?(sm.w.x[0]/sm.row.sample_rate).toFixed(2)+'s':'—',nfft=(sp&&sp.w.x.length>1)?Math.round(sp.row.sample_rate/(sp.w.x[1]-sp.w.x[0])):null;
+ $('curMeta').textContent='（起點: '+st+' ｜ FFT: '+(nfft?nfft:'—')+'）'}
+$('wsel').addEventListener('change',function(){follow=false;$('wfollow').checked=false;fileSel=this.value;setKey='';loadWaves()});
+$('wfollow').addEventListener('change',function(){follow=this.checked;setKey='';loadWaves()});
+// ---- 工具 ----
+function lowerBound(a,v){var lo=0,hi=a.length;while(lo<hi){var m=(lo+hi)>>1;if(a[m]<v)lo=m+1;else hi=m}return lo}
+function niceTicks(lo,hi,n){var span=hi-lo;if(!(span>0))return{t:[lo],d:2};var raw=span/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p,s=(f<1.5?1:f<3?2:f<7?5:10)*p,t=[];
+ for(var v=Math.ceil(lo/s)*s;v<=hi+s*1e-9;v+=s)t.push(Math.round(v/s)*s);return{t:t,d:Math.max(0,-Math.floor(Math.log10(s)+1e-9))}}
+function findPeaks(x,y,i0,i1,count,gapPts){var idx=[];for(var i=Math.max(i0,1);i<Math.min(i1,y.length-1);i++)if(y[i]>=y[i-1]&&y[i]>y[i+1])idx.push(i);
+ idx.sort(function(a,b){return y[b]-y[a]});var out=[];for(var k=0;k<idx.length&&out.length<count;k++){var ok=true;for(var j=0;j<out.length;j++)if(Math.abs(out[j]-idx[k])<gapPts){ok=false;break}if(ok)out.push(idx[k])}return out}
+function Chart(o){
+var cur=null,view=null,hover=null;
+var G={};   // 目前版面（滑鼠位置換算用）
+function draw(){
+ var cv=$(o.cv),ov=$(o.ov),pk=o.pk&&$(o.pk)?$(o.pk):document.createElement('tbody');clear(pk);var W=cv.parentNode.clientWidth||600,H=o.h||340,dpr=window.devicePixelRatio||1;
+ [cv,ov].forEach(function(c){c.style.width=W+'px';c.style.height=H+'px';c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)});
+ var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);ov.getContext('2d').clearRect(0,0,ov.width,ov.height);
+ var css=getComputedStyle(document.body),fg=css.color,mut=css.getPropertyValue('--mut')||'#888',acc=css.getPropertyValue('--acc')||'#2f6fed',line=css.getPropertyValue('--line')||'#ddd';
+ g.font='12px sans-serif';
+ if(!cur||!cur.x.length){g.fillStyle=mut;g.fillText('沒有資料',10,20);G={};return}
+ var isSpec=cur.kind==='spectrum',isSmp=cur.kind==='samples',x=cur.x,y=cur.y,y2=cur.y2;
+ var L=58,R=12,T=12,B=30,pw=W-L-R,ph=H-T-B,fx0=x[0],fx1=x[x.length-1];
+ if(!view)view=[fx0,fx1];
+ var vx0=Math.max(fx0,view[0]),vx1=Math.min(fx1,view[1]);if(vx1<=vx0){vx0=fx0;vx1=fx1;view=[fx0,fx1]}
+ var i0=Math.max(0,lowerBound(x,vx0)-1),i1=Math.min(x.length,lowerBound(x,vx1)+1);
+ // y 軸依「看得到的範圍」自動調整
+ var lo=Infinity,hi=-Infinity;for(var i=i0;i<i1;i++){if(y[i]>hi)hi=y[i];if(y[i]<lo)lo=y[i];if(y2&&y2[i]!==null&&y2[i]<lo)lo=y2[i]}
+ if(!isFinite(lo)){lo=0;hi=1}if(hi===lo){hi+=1;lo-=1}var pad=(hi-lo)*0.1;hi+=pad;lo-=pad;
+ var px=function(v){return L+(v-vx0)/((vx1-vx0)||1)*pw},py=function(v){return T+(hi-v)/(hi-lo)*ph};
+ G={L:L,T:T,pw:pw,ph:ph,W:W,H:H,vx0:vx0,vx1:vx1,lo:lo,hi:hi,px:px,py:py,i0:i0,i1:i1,isSpec:isSpec};
+ // 格線與刻度（小數位數依刻度間距自動決定，不會出現重複的 0.01）
+ var ty=niceTicks(lo,hi,5),tx=niceTicks(vx0,vx1,Math.max(2,Math.floor(pw/90)));
+ g.strokeStyle=line;g.fillStyle=mut;g.lineWidth=1;g.textAlign='right';
+ ty.t.forEach(function(v){var yy=Math.round(py(v))+.5;g.beginPath();g.moveTo(L,yy);g.lineTo(W-R,yy);g.stroke();g.fillText(v.toFixed(ty.d),L-6,yy+4)});
+ g.textAlign='center';
+ tx.t.forEach(function(v){var xx=Math.round(px(v))+.5;g.beginPath();g.moveTo(xx,T);g.lineTo(xx,T+ph);g.stroke();g.fillText(v.toFixed(tx.d),xx,H-12)});
+ g.textAlign='left';
+ // 曲線：點太密時每個像素只畫最大／最小值，避免糊成一團又卡
+ g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();g.strokeStyle=acc;g.fillStyle=acc;g.lineWidth=1;
+ var nvis=i1-i0;
+ if(nvis>pw*2||y2){
+  g.beginPath();var col=-1,cmx=-Infinity,cmn=Infinity;
+  var flush=function(){if(col>=0){g.moveTo(col+.5,py(cmx));g.lineTo(col+.5,py(cmn===cmx?cmx-1e-9:cmn))}};
+  for(var j=i0;j<i1;j++){var c=Math.floor(px(x[j]));if(c!==col){flush();col=c;cmx=-Infinity;cmn=Infinity}
+   if(y[j]>cmx)cmx=y[j];var lw=(y2&&y2[j]!==null)?y2[j]:y[j];if(lw<cmn)cmn=lw;if(y[j]<cmn)cmn=y[j]}
+  flush();g.stroke()}
+ else{g.beginPath();for(var k=i0;k<i1;k++){var X=px(x[k]),Y=py(y[k]);if(k===i0)g.moveTo(X,Y);else g.lineTo(X,Y)}g.stroke();
+  if(nvis<=80){for(var k2=i0;k2<i1;k2++){g.beginPath();g.arc(px(x[k2]),py(y[k2]),2,0,6.283);g.fill()}}}
+ g.restore();
+ // 峰值：只算目前看得到的範圍，標號 + 不重疊的文字
+ var srt=[];for(var m=i0;m<i1;m++)srt.push(y[m]);srt.sort(function(p,q){return p-q});
+ var med=srt[Math.floor(srt.length/2)]||0,mx=srt[srt.length-1]||0,thr=isSpec?med+10:Math.max(med*1.5,mx*0.3);
+ var gap=Math.max(2,Math.round(nvis/(isSpec?80:25)));
+ var peaks=findPeaks(x,y,i0,i1,isSpec?8:5,gap).filter(function(i){return y[i]>=thr&&x[i]>=vx0&&x[i]<=vx1});
+ if(o.pxh&&$(o.pxh))$(o.pxh).textContent=isSpec?'頻率 (Hz)':isSmp?'取樣點':'時間 (秒)';if(o.pyh&&$(o.pyh))$(o.pyh).textContent=isSpec?'強度 (dBFS)':isSmp?'振幅':'振幅（最大值）';
+ var boxes=[];g.textBaseline='alphabetic';
+ peaks.forEach(function(i,n){var X=px(x[i]),Y=py(y[i]);
+  g.fillStyle='#d9534f';g.beginPath();g.arc(X,Y,8,0,6.283);g.fill();g.fillStyle='#fff';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText(String(n+1),X,Y+4);
+  var lab=(isSpec?x[i].toFixed(1)+' Hz':isSmp?'#'+x[i].toFixed(0):x[i].toFixed(2)+' s'),tw=g.measureText(lab).width+4;g.font='12px sans-serif';tw=g.measureText(lab).width+4;
+  var bx=Math.min(Math.max(X-tw/2,L),W-R-tw),by=Math.max(Y-26,T+2),hit=false;
+  boxes.forEach(function(b){if(bx<b[0]+b[2]&&bx+tw>b[0]&&by<b[1]+14&&by+14>b[1])hit=true});
+  if(!hit){boxes.push([bx,by,tw]);g.fillStyle=fg;g.textAlign='left';g.fillText(lab,bx+2,by+11)}
+  var tr=el('tr');tr.appendChild(el('td',String(n+1)));tr.appendChild(el('td',x[i].toFixed(isSpec?2:isSmp?0:3)));tr.appendChild(el('td',y[i].toFixed(isSpec?1:4)));pk.appendChild(tr)});
+ g.textAlign='left';
+ if(o.range&&$(o.range))$(o.range).textContent='橫軸 '+cur.xl+'、縱軸 '+cur.yl+'　顯示範圍：'+vx0.toFixed(isSpec?1:isSmp?0:2)+' ～ '+vx1.toFixed(isSpec?1:isSmp?0:2)+(isSpec?' Hz':isSmp?' 點':' 秒')+'（滾輪縮放、按住拖曳平移、雙擊還原）';
+ if(hover!==null)drawHover();
+}
+// ---- 滑鼠移到哪就顯示數值 ----
+function drawHover(){
+ var ov=$(o.ov),dpr=window.devicePixelRatio||1,g=ov.getContext('2d'),tip=$(o.tip);g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,G.W||0,G.H||0);
+ if(!cur||!G.px||hover===null){tip.style.display='none';return}
+ var mx=hover,xv=G.vx0+(mx-G.L)/G.pw*(G.vx1-G.vx0),i=lowerBound(cur.x,xv);
+ if(i>0&&(i>=cur.x.length||Math.abs(cur.x[i-1]-xv)<Math.abs(cur.x[i]-xv)))i--;if(i>=cur.x.length)i=cur.x.length-1;
+ var X=G.px(cur.x[i]);if(X<G.L||X>G.L+G.pw){tip.style.display='none';return}
+ var css=getComputedStyle(document.body);g.strokeStyle=css.getPropertyValue('--mut')||'#888';g.setLineDash([4,3]);g.beginPath();g.moveTo(Math.round(X)+.5,G.T);g.lineTo(Math.round(X)+.5,G.T+G.ph);g.stroke();g.setLineDash([]);
+ g.fillStyle='#d9534f';g.beginPath();g.arc(X,G.py(cur.y[i]),4,0,6.283);g.fill();
+ if(cur.y2&&cur.y2[i]!==null){g.beginPath();g.arc(X,G.py(cur.y2[i]),4,0,6.283);g.fill()}
+ var t=cur.kind==='samples'?('取樣點 '+cur.x[i].toFixed(0)+(cur.sr?'（'+(cur.x[i]/cur.sr).toFixed(5)+' 秒）':'')+'<br>數值 '+cur.y[i].toFixed(5)+'<br>16 位元 '+int16(cur.y[i])+'（0x'+hex16(cur.y[i])+'）'):G.isSpec?'頻率 '+cur.x[i].toFixed(2)+' Hz<br>強度 '+cur.y[i].toFixed(1)+' dBFS':'時間 '+cur.x[i].toFixed(3)+' 秒<br>最大 '+cur.y[i].toFixed(4)+(cur.y2?'<br>最小 '+(cur.y2[i]===null?'—':cur.y2[i].toFixed(4)):'');
+ tip.innerHTML=t;tip.style.display='block';var tw=tip.offsetWidth,left=X+14;if(left+tw>G.W-4)left=X-tw-14;tip.style.left=Math.max(left,4)+'px';tip.style.top=Math.max(G.py(cur.y[i])-20,4)+'px';
+}
+// ---- 縮放／平移 ----
+function setView(a,b){if(!cur)return;var f0=cur.x[0],f1=cur.x[cur.x.length-1],minSpan=(f1-f0)/Math.max(50,cur.x.length)*5;if(b-a<minSpan){var c=(a+b)/2;a=c-minSpan/2;b=c+minSpan/2}
+ if(a<f0){b+=f0-a;a=f0}if(b>f1){a-=b-f1;b=f1}view=[Math.max(a,f0),Math.min(b,f1)];draw()}
+function zoom(f,cx){if(!cur||!G.px)return;var a=G.vx0,b=G.vx1,c=cx===undefined?(a+b)/2:cx;setView(c-(c-a)*f,c+(b-c)*f)}
+function xAt(px){return G.vx0+(px-G.L)/G.pw*(G.vx1-G.vx0)}
+(function(){var ov=$(o.ov),drag=null;
+ ov.addEventListener('pointermove',function(e){var r=ov.getBoundingClientRect(),mx=e.clientX-r.left;
+  if(drag){var dx=(mx-drag.x)/G.pw*(drag.b-drag.a);setView(drag.a-dx,drag.b-dx);return}
+  hover=mx;drawHover()});
+ ov.addEventListener('pointerleave',function(){hover=null;if(!drag)drawHover()});
+ ov.addEventListener('pointerdown',function(e){if(!G.px)return;var r=ov.getBoundingClientRect();drag={x:e.clientX-r.left,a:G.vx0,b:G.vx1};try{ov.setPointerCapture(e.pointerId)}catch(_){}ov.style.cursor='grabbing'});
+ ov.addEventListener('pointerup',function(){drag=null;ov.style.cursor='crosshair'});
+ ov.addEventListener('wheel',function(e){if(!G.px)return;e.preventDefault();var r=ov.getBoundingClientRect();zoom(e.deltaY<0?0.7:1.43,xAt(e.clientX-r.left))},{passive:false});
+ ov.addEventListener('dblclick',function(){view=null;draw()});
+ ov.style.cursor='crosshair';ov.style.touchAction='none';
+ if(o.zin&&$(o.zin))$(o.zin).onclick=function(){zoom(0.5)};if(o.zout&&$(o.zout))$(o.zout).onclick=function(){zoom(2)};if(o.zall&&$(o.zall))$(o.zall).onclick=function(){view=null;draw()};
+ if(o.z583&&$(o.z583))$(o.z583).onclick=function(){if(cur&&cur.kind==='spectrum')setView(575,591)};
+})();
+this.set=function(w){cur=w;view=null;draw()};this.draw=draw;this.get=function(){return cur};
+}
+function int16(v){return Math.max(-32768,Math.min(32767,Math.round(v*32768)))}
+function hex16(v){var h=(int16(v)&0xFFFF).toString(16).toUpperCase();while(h.length<4)h='0'+h;return h}
+var chartMain=new Chart({h:320,cv:'wc',ov:'wo',tip:'wtip',pk:'peaks',pxh:'pxh',pyh:'pyh',range:'wrange',zin:'zin',zout:'zout',zall:'zall',z583:'z583'});
+var chartEnv=new Chart({h:240,cv:'ec',ov:'eo',tip:'etip',range:'erange',zin:'ein',zout:'eout',zall:'eall'});
+var chartRaw=new Chart({h:320,cv:'rc',ov:'ro',tip:'rtip',range:'rrange',zin:'rin',zout:'rout',zall:'rall'});
+window.addEventListener('resize',function(){chartMain.draw();chartRaw.draw();chartEnv.draw()});
+// ---- 即時更新：每 2 秒檢查，頁面上顯示「幾秒前更新」----
+function tick(){var s=lastOk?Math.round((Date.now()-lastOk)/1000):null;$('upd2').textContent=s===null?'連線中…':(s<=1?'剛剛':s+' 秒前');$('live').style.opacity=(s!==null&&s<=6)?'1':'.35'}
+setInterval(tick,1000);
+
+(function(){var b=$('themeBtn');var t=null;try{t=localStorage.getItem('atcTheme')}catch(e){}document.documentElement.setAttribute('data-theme',t||'dark');
+ b.onclick=function(){var c=document.documentElement.getAttribute('data-theme')||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'),n=c==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',n);try{localStorage.setItem('atcTheme',n)}catch(e){}chartMain.draw();chartRaw.draw();chartEnv.draw()}})();
+refresh();setInterval(refresh,2000);document.addEventListener('visibilitychange',function(){if(!document.hidden)refresh()});
+</script></body></html>
