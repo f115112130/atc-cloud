@@ -11,7 +11,7 @@ Vercel 在網路上，連不到你電腦的 localhost，所以資料庫要放雲
 1. 到 https://tidbcloud.com 註冊 → Create Cluster → Serverless（選離台灣近的區域，例如 Tokyo）。
 2. 叢集頁按 **Connect** → 選 *General* → **Generate Password**，記下：Host、Port（4000）、User（長得像 `xxxx.root`）、Password。
 3. 用 MySQL Workbench 連線（Hostname=Host、Port=4000、Username、Password；SSL 選 *Require*）。
-4. 開 `sql/atc_mysql.sql` 整份執行，建立資料表。
+4. 開 `sql/cloud_schema.sql` 整份執行，建立資料表（`atc_mysql.sql` 含本機匯入指令，不要貼到雲端）。
 5. （建議）建立只給網頁用的唯讀帳號：把 `xxxx` 換成你的前綴
    `CREATE USER 'xxxx.atcweb'@'%' IDENTIFIED BY '換成你的密碼'; GRANT SELECT ON atc.* TO 'xxxx.atcweb'@'%';`
    不能建就先用主帳號，之後再換。
