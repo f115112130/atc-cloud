@@ -1,11 +1,22 @@
 const { rows, send } = require('./_db');
 
-// 用來檢查「Vercel ↔ 雲端資料庫」是否接通：打開 /api/health
+// 用來檢查「Vercel ↔ 雲端資料庫」是否接通：打開 /api/health（不會顯示任何密碼）
 module.exports = async (req, res) => {
+  const env = {};
+  for (const k of ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME']) env[k] = process.env[k] ? 'set' : 'MISSING';
   try {
     const r = await rows('SELECT 1 AS ok, VERSION() AS version');
-    send(res, 200, { db: 'ok', version: r[0].version }, 'no-store');
+    send(res, 200, { db: 'ok', version: r[0].version, env }, 'no-store');
   } catch (e) {
-    send(res, 500, { db: 'error', code: e.code || null, hint: '檢查 DB_HOST、DB_USER、DB_PASSWORD 環境變數，以及資料庫是否允許連線' }, 'no-store');
+    send(res, 500, {
+      db: 'error',
+      code: e.code || null,
+      errno: e.errno || null,
+      sqlState: e.sqlState || null,
+      env,
+      hint: Object.values(env).includes('MISSING')
+        ? '有環境變數沒設定（MISSING）：到 Vercel Settings → Environment Variables 補上，再 Redeploy'
+        : '變數都有設定：檢查帳號/密碼是否正確，以及 TiDB 的 IP 允許名單',
+    }, 'no-store');
   }
 };
