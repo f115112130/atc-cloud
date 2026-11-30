@@ -1,6 +1,15 @@
 const { rows, send } = require('./_db');
 
 // 用來檢查「Vercel ↔ 雲端資料庫」是否接通：打開 /api/health（不會顯示任何密碼）
+function redact(m) {
+  let t = String(m || '');
+  for (const k of ['DB_HOST', 'DB_USER', 'DB_PASSWORD']) {
+    const v = (process.env[k] || '').trim();
+    if (v) t = t.split(v).join('***');
+  }
+  return t;
+}
+
 module.exports = async (req, res) => {
   const env = {};
   for (const k of ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME']) env[k] = process.env[k] ? 'set' : 'MISSING';
@@ -13,6 +22,8 @@ module.exports = async (req, res) => {
       code: e.code || null,
       errno: e.errno || null,
       sqlState: e.sqlState || null,
+      message: redact(e.message),
+      userLen: (process.env.DB_USER || '').length,
       env,
       hint: Object.values(env).includes('MISSING')
         ? '有環境變數沒設定（MISSING）：到 Vercel Settings → Environment Variables 補上，再 Redeploy'
